@@ -12,4 +12,4 @@ transformers==4.56.0
 sentence-transformers==5.1.0
 youtube-search-python==1.6.6
 httpx==0.27.0
-ytdlp==2026.12.6
+yt-dlp==2026.12.6
