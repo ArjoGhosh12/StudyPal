@@ -754,7 +754,7 @@ if selected_subject:
         chapter_list = get_chapter_list(selected_subject) + ["All Chapters"]
 
         selected_chapter = st.selectbox(
-            label="Chapter",
+            label="",
             options=chapter_list,
             index=0
         )
