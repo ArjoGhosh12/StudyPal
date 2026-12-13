@@ -754,14 +754,13 @@ with toggle_col:
         on_click=toggle_theme
     )
 
-with brand_col:
-    st.markdown(
-        '<div class="brand-row">'
-        '<div class="brand-title">📚 Study Pal</div>'
-        '<span class="grade-pill">Class 12</span>'
-        '</div>',
-        unsafe_allow_html=True
-    )
+# with brand_col:
+#     st.markdown(
+#         '<div class="brand-row">'
+#         '<div class="brand-title">📚 Study Pal</div>'
+#         '</div>',
+#         unsafe_allow_html=True
+#     )
 
 dark_mode = st.session_state.dark_mode
 
