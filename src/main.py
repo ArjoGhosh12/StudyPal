@@ -29,42 +29,57 @@ subjects_list = ["Biology", "Physics", "Chemistry"]
 
 def format_response(text):
 
-    # Convert LaTeX display delimiters \[ ... \] into $$ ... $$
-    text = re.sub(
-        r"\\\[\s*(.*?)\s*\\\]",
-        lambda m: "$$\n" + m.group(1).strip() + "\n$$",
+    cmd = r"\\(?:frac|dfrac|sqrt|sum|int|oint|lim|vec|hat|mu|epsilon|varepsilon|pi|alpha|beta|theta|lambda|omega|phi|Delta|left|begin|times|cdot)(?![A-Za-z])"
+
+    def display(body, indent=""):
+        lines = [line.strip() for line in body.strip().split("\n") if line.strip()]
+        block = ["$$", *lines, "$$"]
+        return "\n\n" + "\n".join(indent + line for line in block) + "\n\n"
+
+    # Remove stray backslash line breaks (but keep LaTeX "\\" row breaks).
+    text = re.sub(r"(?<!\\)\\[ \t]*\n", "\n", text)
+
+    # \( ... \) becomes inline math.
+    text = re.sub(r"(?<!\\)\\\((.+?)\\\)", lambda m: "$" + m.group(1).strip() + "$", text, flags=re.DOTALL)
+
+    # Split into code, existing math and plain text.
+    parts = re.split(
+        r"(```.*?```|`[^`\n]*`|\$\$.*?\$\$|(?<!\\)\\\[.*?\\\]|(?<![\\$])\$(?!\$)[^$\n]+?\$)",
         text,
         flags=re.DOTALL
     )
 
-    # Convert square-bracketed equations into display math.
-    # Only convert brackets containing common LaTeX commands.
-    text = re.sub(
-        r"\[\s*(\\(?:frac|sqrt|sum|int|lim|begin|left|overline|"
-        r"rightarrow|Rightarrow|pi|alpha|beta|theta|omega)\b.*?|\s*"
-        r"[^][]*\\(?:frac|sqrt|sum|int|lim|pi|alpha|beta|theta|omega).*?)\s*\]",
-        lambda m: "$$\n" + m.group(1).strip() + "\n$$",
-        text,
-        flags=re.DOTALL
-    )
+    for i, part in enumerate(parts):
+        # Indentation before this block, so equations stay inside lists.
+        before = parts[i - 1].rsplit("\n", 1)[-1] if i else ""
+        indent = before if before.isspace() else ""
 
-    # Convert parenthesized mathematical expressions into inline math.
-    # Examples: (R_1), (n_{\text{air}}), (\frac{1}{u})
-    text = re.sub(
-        r"(?<!\$)\(([^()\n]*"
-        r"(?:\\[A-Za-z]+|_[A-Za-z{]|\\_|\\^|\^)"
-        r"[^()\n]*)\)(?!\$)",
-        lambda m: "$" + m.group(1).strip() + "$",
-        text
-    )
+        if i % 2:
+            if part.startswith("$$"):
+                parts[i] = display(part[2:-2], indent)
+            elif part.startswith("\\["):
+                parts[i] = display(part[2:-2], indent)
+            elif part.startswith("$"):
+                parts[i] = "$" + part[1:-1].strip() + "$"
+            continue
 
-    # Remove backslash line-break markers emitted by the model.
-    text = re.sub(r"\\[ \t]*\n", "\n", text)
+        # A line wrapped in [ ... ] that holds LaTeX is a display equation.
+        part = re.sub(
+            r"^([ \t]*)\[[ \t]*\n?((?:(?!\n\n).)*?)\n?[ \t]*\][ \t]*$",
+            lambda m: display(m.group(2), m.group(1)) if re.search(cmd, m.group(2)) else m.group(0),
+            part,
+            flags=re.MULTILINE | re.DOTALL
+        )
 
-    # Remove unnecessary spaces around display equations.
-    text = re.sub(r"\$\$\s*\n", "$$\n", text)
+        # (R_1), (n_{air}), (\frac{1}{u}) become inline math. Links are skipped.
+        part = re.sub(
+            r"(?<![\]\\A-Za-z])\(([^()\n$]*(?:\\[A-Za-z]+|_[A-Za-z0-9{]|\^)[^()\n$]*)\)",
+            lambda m: "$" + m.group(1).strip() + "$",
+            part
+        )
+        parts[i] = part
 
-    return text
+    return re.sub(r"\n{3,}", "\n\n", "".join(parts)).strip()
 
 
 # ---------------------------------------------------------
@@ -665,6 +680,40 @@ def inject_css(dark, subject, has_messages):
     </style>
     """, unsafe_allow_html=True)
 
+    st.markdown("""
+    <style>
+    header[data-testid="stHeader"] { pointer-events:none; }
+    header[data-testid="stHeader"] button, header[data-testid="stHeader"] a { pointer-events:auto; color:var(--ink); }
+    .block-container { padding-top:2.2rem !important; }
+
+    .st-key-theme_btn button {
+        width:auto; min-height:2.6rem; padding:.4rem 1.1rem;
+        border:1.5px solid var(--accent); border-radius:999px;
+        background:color-mix(in srgb,var(--accent) 12%,var(--panel));
+        box-shadow:0 4px 14px color-mix(in srgb,var(--accent) 25%,transparent);
+    }
+    .st-key-theme_btn button p { white-space:nowrap; font-weight:700; }
+    .st-key-theme_btn button:hover:enabled { background:color-mix(in srgb,var(--accent) 24%,var(--panel)); }
+
+    .stButton button:disabled { background:var(--panel) !important; color:var(--muted) !important; opacity:.65; }
+    .stApp [data-testid="stCaptionContainer"] p, [data-testid="stSpinner"] * { color:var(--muted) !important; }
+    [data-baseweb="popover"] > div, [data-baseweb="menu"], [data-testid="stTooltipContent"] {
+        background:var(--panel) !important; color:var(--ink) !important;
+    }
+    [data-testid="stTooltipContent"] *, [role="option"] * { color:var(--ink) !important; }
+    [data-testid="stTooltipIcon"] svg { color:var(--muted); stroke:var(--muted); }
+    [data-testid="stChatInput"] textarea:disabled::placeholder { color:var(--muted); }
+    .stApp h4, .stApp h5, .stApp h6, .stApp strong, .stApp blockquote { color:var(--ink); }
+    .stApp table, .stApp th, .stApp td, .stApp hr { border-color:var(--line) !important; }
+
+    .stApp .katex { color:var(--ink); font-size:1.08em; }
+    .stApp .katex-display {
+        overflow-x:auto; overflow-y:hidden; padding:.6rem .8rem; margin:.6rem 0;
+        background:color-mix(in srgb,var(--accent) 7%,var(--panel)); border-radius:12px;
+    }
+    </style>
+    """, unsafe_allow_html=True)
+
 
 # ---------------------------------------------------------
 # STREAMLIT PAGE CONFIGURATION
@@ -688,7 +737,22 @@ if "video_history" not in st.session_state:
 
 # Top Header Bar with Brand & Dark/Light Mode Toggle
 
-brand_col, toggle_col = st.columns([4, 1])
+if "dark_mode" not in st.session_state:
+    st.session_state.dark_mode = False
+
+
+def toggle_theme():
+    st.session_state.dark_mode = not st.session_state.dark_mode
+
+
+toggle_col, brand_col = st.columns([1, 5], vertical_alignment="center")
+
+with toggle_col:
+    st.button(
+        "☀️ Light mode" if st.session_state.dark_mode else "🌙 Dark mode",
+        key="theme_btn",
+        on_click=toggle_theme
+    )
 
 with brand_col:
     st.markdown(
@@ -699,8 +763,7 @@ with brand_col:
         unsafe_allow_html=True
     )
 
-with toggle_col:
-    dark_mode = st.toggle("🌙 Dark mode", key="dark_mode")
+dark_mode = st.session_state.dark_mode
 
 
 hero_slot = st.empty()

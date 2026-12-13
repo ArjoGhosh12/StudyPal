@@ -1,5 +1,4 @@
 # 📚 StudyPal — AI-Powered Class 12 Study Companion
-
 **StudyPal** is an AI-powered educational chatbot designed to help Class 12 students learn, understand, and practice concepts from Biology, Physics, and Chemistry.
 
 Built using **Retrieval-Augmented Generation (RAG)**, StudyPal retrieves relevant information from chapter-specific knowledge bases and uses a Large Language Model (LLM) to generate contextual, beginner-friendly explanations.
